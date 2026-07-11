@@ -1,0 +1,39 @@
+name: eeziAccess source check
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eeziaccess-source-check
+  cancel-in-progress: false
+
+jobs:
+  run-official-source-connectors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Trigger review-safe source intake
+        env:
+          SITES_BYPASS_TOKEN: ${{ secrets.EEZIACCESS_SITES_BYPASS_TOKEN }}
+          AUTOMATION_TOKEN: ${{ secrets.EEZIACCESS_AUTOMATION_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$SITES_BYPASS_TOKEN"
+          test -n "$AUTOMATION_TOKEN"
+          response="$(curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "OAI-Sites-Authorization: Bearer $SITES_BYPASS_TOKEN" \
+            --header "Authorization: Bearer $AUTOMATION_TOKEN" \
+            https://eeziaccess-gwalior-pilot.mygwl.chatgpt.site/api/automation/run-connectors)"
+          RESPONSE="$response" python - <<'PY'
+          import json, os
+          payload = json.loads(os.environ["RESPONSE"])
+          if payload.get("ok") is not True:
+              raise SystemExit("eeziAccess source check did not return ok=true")
+          print(f"Checked {payload.get('checked', 0)} sources; staged {payload.get('staged', 0)}; failed {payload.get('failed', 0)}")
+          PY
