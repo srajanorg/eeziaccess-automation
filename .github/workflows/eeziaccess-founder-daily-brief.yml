@@ -1,0 +1,35 @@
+name: eeziAccess daily founder brief
+
+on:
+  schedule:
+    # 09:15 Asia/Kolkata (IST is UTC+05:30 year-round)
+    - cron: "45 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eeziaccess-daily-founder-brief
+  cancel-in-progress: false
+
+jobs:
+  send-founder-brief:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send founder business and platform brief
+        env:
+          SITES_BYPASS_TOKEN: ${{ secrets.EEZIACCESS_SITES_BYPASS_TOKEN }}
+          STAFF_EVENT_TOKEN: ${{ secrets.EEZIACCESS_AUTOMATION_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$SITES_BYPASS_TOKEN"
+          test -n "$STAFF_EVENT_TOKEN"
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "OAI-Sites-Authorization: Bearer $SITES_BYPASS_TOKEN" \
+            --header "Authorization: Bearer $STAFF_EVENT_TOKEN" \
+            https://eeziaccess-gwalior-pilot.mygwl.chatgpt.site/api/staff-feedback/daily-report
+
+
